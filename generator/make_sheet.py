@@ -34,17 +34,23 @@ VEREIN = [
   ("besuch_text", "", False, ""), ("pflege_text", "", False, "Leer = kein Pflegestellen-Aufruf"),
   ("mitglied_text", "", False, "Leer = kein Mitglied-Block"), ("mitglied_link", "", False, ""),
   ("sachspenden_text", "", False, ""), ("wunschliste_link", "", False, ""),
-  ("einkaufen_text", "", False, ""), ("einkaufen_link", "", False, "")]),
- ("4. Zahlen (nur wenn sie stimmen)", [
-  ("zahl_vermittelt", "", False, ""), ("zahl_kastrationen", "", False, ""), ("zahl_helfer", "", False, ""), ("gegruendet", "", False, "Jahr")]),
- ("5. Rechtliches", [
+  ("einkaufen_text", "", False, ""), ("einkaufen_link", "", False, ""),
+  ("ehrenamt_text", "", False, "Leer = kein Ehrenamt-Block"), ("ehrenamt_link", "", False, "Anmeldeformular. Leer = E-Mail"),
+  ("wirkung_1_betrag", "", False, "Z. B. 10. Nur eigene, ehrliche Angaben"), ("wirkung_1_text", "", False, "Was dieser Betrag bewirkt"),
+  ("wirkung_2_betrag", "", False, ""), ("wirkung_2_text", "", False, ""),
+  ("wirkung_3_betrag", "", False, ""), ("wirkung_3_text", "", False, "")]),
+ ("6. Aussehen", [
+  ("logo", "", False, "Bild-Link. Leer = Pfote"), ("hero_layout", "foto", False, "foto / text"),
+  ("farbe_haupt", "", False, "Knöpfe und Flächen, z. B. #AE5526"), ("farbe_akzent", "", False, "Z. B. #5F6638"),
+  ("farbe_hintergrund", "", False, "Hell, z. B. #FBF1E4"), ("farbe_text", "", False, "Dunkel, z. B. #4A2C20")]),
+ ("4. Rechtliches", [
   ("anschrift_strasse", "", True, ""), ("anschrift_plz_ort", "", True, ""), ("vertreten_durch", "", True, "Vorstand"),
   ("registergericht", "", True, ""), ("registernummer", "", True, "VR ..."), ("verantwortlich", "", True, "Name und Anschrift"),
   ("hosting_anbieter", "GitHub Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA (GitHub Pages)", True, ""),
   ("aufsichtsbehoerde", "", False, "Datenschutzbehörde eures Bundeslandes"), ("gemeinnuetzig_text", "", False, ""),
   ("paragraph11_text", "", False, ""), ("domain", "", False, ""),
   ("rechtstexte_geprueft", "nein", True, "Erst auf ja setzen, wenn ihr Impressum und Datenschutz gelesen habt")]),
- ("6. Einstellungen und Überschriften (nur ändern wenn gewünscht)", [
+ ("5. Einstellungen und Überschriften (nur ändern wenn gewünscht)", [
   ("hunde_anzeigen", "ja", False, "ja / nein"), ("senior_ab_jahren", "8", False, "Ab diesem Alter: Senior"),
   ("veraltet_nach_tagen", "60", False, ""), ("veraltet_modus", "hinweis", False, "hinweis / ausblenden")] + [
   (f"text_{k}_titel", "", False, f"Leer = „{v}“") for k, v in (
@@ -53,20 +59,25 @@ VEREIN = [
    ("teaser", "Auf der Suche nach einem Zuhause"), ("banner", "Gemeinsam können wir etwas bewegen"), ("spenden", "Spenden und Patenschaften"))]),
 ]
 TABS = {
- "Hunde": (["Name", "Geschlecht", "Alter", "Altersgruppe", "Größe", "Land", "Standort", "Status", "Dringend", "Ausreise", "Kinder", "Hunde", "Katzen",
-            "Gechippt", "Geimpft", "Kastriert", "Mittelmeertest", "Schutzgebühr", "Beschreibung", "Hinweis", "Foto", "Aktualisiert"], []),
+ "Hunde": (["Name", "Geschlecht", "Rasse", "Alter", "Altersgruppe", "Größe", "Land", "Standort", "Status", "Dringend", "Ausreise", "Kinder", "Hunde", "Katzen",
+            "Gechippt", "Geimpft", "Kastriert", "Mittelmeertest", "Schutzgebühr", "Kurz", "Beschreibung", "Hinweis", "Foto", "Weitere Fotos", "Aktualisiert"], []),
  "Vermittelt": (["Name", "Land", "Foto", "Zitat", "Datum"], []),
  "Team": (["Vorname", "Rolle", "Satz", "Foto"], []),
  "Termine": (["Datum", "Titel", "Ort"], []),
- "Ablauf": (["Titel", "Text"], [[t, ""] for t in ("Anfrage", "Fragebogen", "Vorkontrolle", "Schutzvertrag", "Transport", "Ankunft")]),
+ "Ablauf": (["Titel", "Text"], [
+   ["Hund kennenlernen", "Schau dir unsere Hunde an und finde einen, der zu dir passen könnte."],
+   ["Kontakt aufnehmen", "Fülle das Anfrageformular aus."],
+   ["Kennenlernen", "Sprich mit unserem Team und vereinbare ein Treffen."],
+   ["Vorbereitung", "Vorkontrolle, Unterlagen und, falls nötig, die Reise."],
+   ["Gemeinsam ankommen", "Begrüße dein neues Familienmitglied. Wir sind auch danach für dich da."]]),
  "FAQ": (["Frage", "Antwort"], [[q, ""] for q in ("Was kostet die Adoption?", "Kann ich den Hund vorher kennenlernen?",
                                                  "Wie reist der Hund nach Deutschland?", "Was passiert, wenn es nicht passt?")]),
  "Patenschaften": (["Titel", "Rhythmus", "Betrag", "Text"], []),
 }
-CHOICES = {"Geschlecht": "Hündin,Rüde", "Altersgruppe": "Welpe,Erwachsen,Senior", "Größe": "klein,mittel,groß",
+CHOICES = {"Geschlecht": "Hündin,Rüde,unbekannt", "Altersgruppe": "Welpe,Erwachsen,Senior,unbekannt", "Größe": "klein,mittel,groß,unbekannt",
            "Status": "Ausreisebereit,Ausreise geplant,In Deutschland,Reserviert,Vermittelt",
            "Kinder": "ja,nein,unbekannt", "Hunde": "ja,nein,unbekannt", "Katzen": "ja,nein,unbekannt",
-           "Gechippt": "ja,nein", "Geimpft": "ja,nein", "Kastriert": "ja,nein"}
+           "Gechippt": "ja,nein,unbekannt", "Geimpft": "ja,nein,unbekannt", "Kastriert": "ja,nein,unbekannt"}
 
 
 def build(out):

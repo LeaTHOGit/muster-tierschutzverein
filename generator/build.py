@@ -107,7 +107,7 @@ def load_tab(name: str, sheet_dir: Path | None, sheet_id: str | None) -> list[di
         if not p.exists():
             return []
         return read_csv_text(p.read_text(encoding="utf-8"))
-    url = ("https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&sheet=%s"
+    url = ("https://docs.google.com/spreadsheets/d/%s/gviz/tq?tqx=out:csv&headers=1&sheet=%s"
            % (sheet_id, urllib.parse.quote(name)))
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "tierschutz-template-build"})
@@ -152,6 +152,18 @@ class Photos:
         if "drive.google.com" in url and m:
             return f"https://drive.google.com/uc?export=download&id={m.group(1)}"
         return url
+
+    def logo(self, value: str) -> str | None:
+        """Wie get, aber als PNG, damit ein durchsichtiger Hintergrund durchsichtig bleibt."""
+        jpg = self.get(value, "logo", "Logo")
+        if not jpg:
+            return None
+        src = self.cache / "logo.src" if re.match(r"https?://", value.strip()) else (self.photo_dir or Path(".")) / value.strip()
+        im = ImageOps.exif_transpose(Image.open(src)).convert("RGBA")
+        im.thumbnail((240, 240))
+        (self.img_dir / "logo.jpg").unlink()
+        im.save(self.img_dir / "logo.png", "PNG", optimize=True)
+        return "img/logo.png"
 
     def get(self, value: str, stem: str, what: str) -> str | None:
         """Returns 'img/<file>.jpg' (relative to site root) or None."""
@@ -301,6 +313,10 @@ class Site:
             d["photo"] = self.photos.get(r.get("foto"), "hund-" + slug, f"Hund {name}")
             d["photo_thumb"] = d["photo"]
             d["age"] = self.age_group(r)
+            d["foster"] = "pflege" in norm(r.get("standort"))
+            more = [u for u in re.split(r"[\s,;]+", r.get("weitere fotos") or "") if u]
+            d["photos_more"] = [p for p in (self.photos.get(u, f"hund-{slug}-{k}", f"Hund {name}, Foto {k}")
+                                            for k, u in enumerate(more[:8], start=2)) if p]
             u = (r.get("dringend") or "").strip()
             d["urgent"] = bool(u) and norm(u) not in ("nein", "-", "0") and d["cls"] != "res"
             d["urgent_why"] = "" if norm(u) in ("ja", "x", "1") else u
@@ -343,7 +359,28 @@ class Site:
         return "de" if ("deutschland" in s or "nuernberg" in s) and "tierheim in" not in s else "ausland"
 
     # ---- shared pieces
+    # Feld im Tab Verein -> CSS-Variablen
+    COLOURS = {"farbe_haupt": ("--orange",), "farbe_akzent": ("--olive",), "farbe_hintergrund": ("--cream",), "farbe_text": ("--ink", "--cocoa")}
+
+    def colour(self, key):
+        v = self.V(key).strip()
+        if v and not re.fullmatch(r"#[0-9a-fA-F]{6}", v):
+            msg = f"Verein: '{key}' muss ein Farbcode wie #AE5526 sein, nicht '{v}'"
+            if msg not in WARNINGS:
+                WARNINGS.append(msg)
+            return ""
+        return v
+
+    def theme(self):
+        css = "".join(f"{var}:{self.colour(k)};" for k, names in self.COLOURS.items() if self.colour(k) for var in names)
+        return f"<style>:root{{{css}}}</style>" if css else ""
+
     def logo_svg(self):
+        value = self.V("logo")
+        if value and not hasattr(self, "_logo"):
+            self._logo = self.photos.logo(value)
+        if value and self._logo:
+            return f'<img src="{{rel}}{self._logo}" alt="">'
         return '<svg><use href="#paw"/></svg>'
 
     SYMBOLS = ('<svg width="0" height="0" style="position:absolute"><defs>'
@@ -391,7 +428,7 @@ class Site:
         social = "".join(f'<a href="{esc(self.V(k))}" rel="noopener">{l}</a>'
                          for k, l in (("instagram", "Instagram"), ("facebook", "Facebook")) if self.V(k))
         social = f'<div><b>Folgt uns</b>{social}</div>' if social else ""
-        footer = (f'<footer><div class="wrap cols"><div class="logo"><i>{self.logo_svg()}</i><span>{name}</span></div>'
+        footer = (f'<footer><div class="wrap cols"><div class="logo"><i>{self.logo_svg().replace("{rel}", rel)}</i><span>{name}</span></div>'
                   f'<div><b>Schreib uns</b><a href="{esc(self.mail("Frage"))}">{esc(self.V("email"))}</a></div>{social}'
                   f'<p class="claim">{self.T("footer_spruch", "Jeder Hund verdient ein Zuhause.")}</p></div>'
                   f'<div class="wrap legal-line"><a href="{rel}impressum.html">Impressum</a><a href="{rel}datenschutz.html">Datenschutz</a>'
@@ -401,21 +438,24 @@ class Site:
         return f'''<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title><meta name="description" content="{esc(desc)}">
-<link rel="icon" href="{rel}favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="{rel}style.css?v={CSS_VERSION}">{og}{noindex}
+<link rel="icon" href="{rel}favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="{rel}style.css?v={CSS_VERSION}">{og}{noindex}{self.theme()}
 </head><body>{self.SYMBOLS}{sample}{nav}{body}{footer}
 <script>
 (function(){{
  var age='', box=document.querySelector('.filters'); if(!box) return;
  function apply(){{
   var sels=[].map.call(box.querySelectorAll('[data-sel]'),function(x){{return x.value}}).filter(Boolean);
-  var u=box.querySelector('[data-urgent-f]'), shown=0;
+  var shown=0;
+  box.querySelectorAll('[data-flag].on').forEach(function(x){{sels.push(x.dataset.flag)}});
   document.querySelectorAll('[data-dog]').forEach(function(d){{
-   var ok=(!age||d.dataset.age===age)&&(!u||!u.checked||d.dataset.urgent==='1')&&
+   var ok=(!age||d.dataset.age===age)&&
     sels.every(function(v){{var p=v.split(':');return d.getAttribute('data-'+p[0])===p[1]}});
    d.classList.toggle('hidden',!ok); if(ok) shown++;}});
   document.querySelector('.empty').classList.toggle('hidden',shown>0);
  }}
- box.addEventListener('click',function(e){{var c=e.target.closest('[data-age-f]'); if(!c) return;
+ box.addEventListener('click',function(e){{var f=e.target.closest('[data-flag]');
+  if(f){{f.classList.toggle('on');f.setAttribute('aria-pressed',f.classList.contains('on'));apply();return;}}
+  var c=e.target.closest('[data-age-f]'); if(!c) return;
   age=c.dataset.ageF; box.querySelectorAll('[data-age-f]').forEach(function(x){{x.classList.toggle('on',x===c);x.setAttribute('aria-pressed',x===c)}}); apply();}});
  box.addEventListener('change',apply);
 }})();
@@ -447,7 +487,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
             links.append(("Über uns", home + "#menschen"))
         links.append(("Kontakt", home + "#kontakt"))
         items = "".join(f'<a href="{esc(h)}">{t}</a>' for t, h in links)
-        return (f'<nav><div class="wrap"><a class="logo" href="{home}"><i>{self.logo_svg()}</i><span>{esc(self.V("name", "Tierschutzverein"))}</span></a>'
+        return (f'<nav><div class="wrap"><a class="logo" href="{home}"><i>{self.logo_svg().replace("{rel}", rel)}</i><span>{esc(self.V("name", "Tierschutzverein"))}</span></a>'
                 f'<div class="links">{items}</div><details class="menu"><summary>Menü</summary><div>{items}</div></details>'
                 f'<a class="btn small donate" href="{home}#spenden">{self.icon("heart")}Spenden</a></div></nav>')
 
@@ -473,6 +513,8 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         photos = self.wide_photos()
         own = self.photos.get(self.V("hero_foto"), "hero", "Startseite")
         img = own or (photos[0] if photos else "")
+        if norm(self.V("hero_layout")) == "text":
+            own = img = ""
         cta = (f'<a class="btn light" href="hunde.html">Unsere Hunde ansehen →</a>' if self.show_dogs
                else '<a class="btn light" href="#spenden">Mit einer Spende helfen →</a>')
         art = f'<img src="{img}" alt="">' if img else ""
@@ -493,7 +535,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
             ways.append(("heart", "Pflegestelle", "Nimm einen Hund auf Zeit auf und hilf ihm beim Ankommen.", self.mail("Pflegestelle werden")))
         ways.append(("give", "Unterstützen", "Hilf mit einer Spende, einer Patenschaft oder als Mitglied.", "#spenden"))
         if self.tabs["Ablauf"]:
-            ways.append(("book", "Ablauf", "So läuft eine Adoption Schritt für Schritt ab.", "hunde.html#adoption"))
+            ways.append(("book", "Ablauf", "So läuft eine Adoption Schritt für Schritt ab.", "#ablauf"))
         cols = "".join(f'<a class="way" href="{esc(h)}">{self.icon(i)}<h3>{t}</h3><p>{x}</p></a>' for i, t, x, h in ways)
         return f'<div class="wrap ways">{cols}</div>'
 
@@ -567,35 +609,35 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         meta = " · ".join(x for x in (d.get("geschlecht"), d.get("alter"), d.get("groesse") and
                                       (d["groesse"] + ("" if norm(d["groesse"]).endswith("gross") or norm(d["groesse"]) in ("klein", "mittel", "gross") else ""))) if x)
         size = d.get("groesse", "")
-        meta = " · ".join(x for x in (d.get("geschlecht"), d.get("alter"), size) if x)
-        return f'''<article class="card" data-dog data-where="{d["where"]}" data-ready="{1 if d["ready"] else 0}" data-size="{d["size"]}" data-age="{d["age"]}" data-urgent="{1 if d["urgent"] else 0}">
+        meta = " · ".join(x for x in (d.get("geschlecht"), d.get("alter"), size, d.get("rasse")) if x)
+        kurz = f'<p class="short">{esc(d.get("kurz"))}</p>' if d.get("kurz") else ""
+        return f'''<article class="card" data-dog data-where="{d["where"]}" data-ready="{1 if d["ready"] else 0}" data-size="{d["size"]}" data-age="{d["age"]}" data-urgent="{1 if d["urgent"] else 0}" data-free="{0 if d["cls"] == "res" else 1}" data-foster="{1 if d["foster"] else 0}">
 <div class="pic {d["tint"]}"><span class="badge {d["cls"]}">{esc(d["label"])}</span>{'<span class="urgent">Dringend</span>' if d["urgent"] else ""}{self.pic(d, "")}</div>
 <div class="body"><h3>{esc(d["name"])}</h3><div class="meta">{esc(meta)}</div><div class="where">{esc(d.get("standort"))}</div>
-<div class="tags">{"".join(tags)}</div>{'<div class="why">' + esc(d["urgent_why"]) + '</div>' if d["urgent_why"] else ""}{stale}<a class="more" href="hunde/{d["slug"]}.html">{esc(d["name"])} kennenlernen →</a></div></article>'''
+{kurz}<div class="tags">{"".join(tags)}</div>{'<div class="why">' + esc(d["urgent_why"]) + '</div>' if d["urgent_why"] else ""}{stale}<a class="more" href="hunde/{d["slug"]}.html">{esc(d["name"])} kennenlernen →</a></div></article>'''
 
     def filters(self):
         if len(self.dogs) < 2:
             return ""
         def chip(label, val, on=False):
             return f'<button type="button" class="chip{" on" if on else ""}" aria-pressed="{str(on).lower()}" data-age-f="{val}">{label}</button>'
-        ages = [chip("Alle", "", True)] + [chip(l, k) for k, l in self.AGES if any(d["age"] == k for d in self.dogs)]
+        ages = [chip("Alle", "", True)] + [chip(l, k) for k, l in self.AGES]  # immer alle drei, auch ohne passenden Hund
         def select(name, label, opts):
             if len(opts) < 1:
                 return ""
             o = "".join(f'<option value="{v}">{t}</option>' for v, t in opts)
             return f'<label class="sel"><span>{label}</span><select data-sel="{name}"><option value="">Alle</option>{o}</select></label>'
-        where = []
-        if any(d["where"] == "de" for d in self.dogs):
-            where.append(("where:de", "In Deutschland"))
-        if any(d["ready"] for d in self.dogs):
-            where.append(("ready:1", "Ausreisebereit"))
-        if any(d["where"] == "ausland" for d in self.dogs):
-            where.append(("where:ausland", "Im Ausland"))
+        def toggle(flag, label, hit):
+            return (f'<button type="button" class="chip" aria-pressed="false" data-flag="{flag}">{label}</button>'
+                    if any(hit(d) for d in self.dogs) else "")
+        flags = (toggle("free:1", "Zur Adoption frei", lambda d: d["cls"] != "res")
+                 + toggle("foster:1", "In Pflegestelle", lambda d: d["foster"])
+                 + toggle("where:ausland", "Noch im Ausland", lambda d: d["where"] == "ausland")
+                 + toggle("urgent:1", "Dringend", lambda d: d["urgent"]))
         sizes = [(f"size:{k}", l) for k, l in (("klein", "Klein"), ("mittel", "Mittel"), ("gross", "Groß")) if any(d["size"] == k for d in self.dogs)]
-        urgent = ('<label class="only"><input type="checkbox" data-urgent-f> Nur dringende</label>'
-                  if any(d["urgent"] for d in self.dogs) else "")
         return (f'<div class="filters"><div class="chips" role="group" aria-label="Alter">{"".join(ages)}</div>'
-                f'<div class="more-f">{select("where", "Standort", where)}{select("size", "Größe", sizes)}{urgent}</div></div>'
+                f'<div class="more-f">{select("size", "Größe", sizes)}</div>'
+                f'<div class="chips flags" role="group" aria-label="Status">{flags}</div></div>'
                 '<p class="empty hidden" role="status">Zu dieser Auswahl gibt es gerade keinen Hund. Ändere einen Filter.</p>')
 
     def sec_dogs(self):
@@ -651,6 +693,29 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         faq = f'<div class="faq">{faq}</div>' if faq else ""
         return (f'<section id="adoption"><div class="wrap"><div class="head"><div><h2>{self.T("adoption_titel", "So läuft die Adoption")}</h2>'
                 f'<p>Von der ersten Anfrage bis zur Ankunft.</p></div></div><div class="steps">{steps}</div>{faq}</div></section>')
+
+    def sec_steps(self):
+        if not self.tabs["Ablauf"]:
+            return ""
+        steps = "".join(f'<li><h3>{esc(r.get("titel"))}</h3><p>{esc(r.get("text"))}</p></li>' for r in self.tabs["Ablauf"] if r.get("titel"))
+        return (f'<section id="ablauf" class="flow"><div class="wrap"><h2>{self.T("ablauf_titel", "So funktioniert die Adoption")}</h2>'
+                f'<ol>{steps}</ol></div></section>')
+
+    def sec_impact(self):
+        items = []
+        paypal = self.V("paypal_link").rstrip("/")
+        for i in (1, 2, 3):
+            amount, text = self.V(f"wirkung_{i}_betrag").replace("€", "").strip(), self.V(f"wirkung_{i}_text")
+            if not (amount and text):
+                continue
+            inner = f'<b>{esc(amount)} €</b><span>{esc(text)}</span>'
+            items.append(f'<a href="{esc(paypal)}/{amount}EUR" rel="noopener">{inner}</a>'
+                         if "paypal.me" in paypal and amount.isdigit() else f'<div>{inner}</div>')
+        if not items:
+            return ""
+        note = '<p class="note">Beispielbeträge. Jeder Verein legt seine eigenen fest.</p>' if self.sample else ""
+        return (f'<div class="impact"><h3>{self.T("wirkung_titel", "Deine Hilfe verändert Leben")}</h3>'
+                f'<div class="tiles">{"".join(items)}</div>{note}</div>')
 
     def sec_people(self):
         if not self.has_people:
@@ -752,10 +817,16 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         if self.V("einkaufen_text"):
             el = f'<a href="{esc(self.V("einkaufen_link"))}" rel="noopener">Zum Portal →</a>' if self.V("einkaufen_link") else ""
             minis.append(f'<div class="mini"><h3>Beim Einkaufen helfen</h3><p>{esc(self.V("einkaufen_text"))}</p>{el}</div>')
+        if self.tabs["Patenschaften"] and self.show_dogs:
+            minis.append('<div class="mini"><h3>Patenschaft für einen Hund</h3><p>Such dir einen Hund aus und unterstütze ihn, bis er ein Zuhause hat.</p><a href="hunde.html">Hund aussuchen →</a></div>')
+        if self.V("ehrenamt_text"):
+            link = self.V("ehrenamt_link")
+            href = esc(link) if link else esc(self.mail("Ich möchte ehrenamtlich helfen"))
+            minis.append(f'<div class="mini" id="ehrenamt"><h3>Ehrenamtlich helfen</h3><p>{esc(self.V("ehrenamt_text"))}</p><a href="{href}">Anmelden →</a></div>')
         more = f'<div class="more3">{"".join(minis)}</div>' if minis else ""
         tax = f'<div class="tax">{esc(self.V("quittung_text"))}</div>' if self.V("quittung_text") else ""
         return (f'<section id="spenden" style="padding-bottom:40px"><div class="wrap"><div class="head"><div><h2>{self.T("spenden_titel", "Spenden und Patenschaften")}</h2></div></div>'
-                f'<div class="don">{left}{right}</div>{tiers}{more}{tax}</div></section>')
+                f'{self.sec_impact()}<div class="don">{left}{right}</div>{tiers}{more}{tax}</div></section>')
 
     def sec_trust_contact(self):
         trust = []
@@ -795,8 +866,8 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
     # ---- pages
     def page_index(self):
         self.show_dogs = yes(self.V("hunde_anzeigen", "ja"))
-        parts = [self.sec_hero(), self.sec_ways(), self.sec_teaser(), self.sec_banner(),
-                 self.sec_mission(), self.sec_stats(), self.sec_people(), self.sec_donate(),
+        parts = [self.sec_hero(), self.sec_ways(), self.sec_teaser(), self.sec_steps(), self.sec_banner(),
+                 self.sec_mission(), self.sec_people(), self.sec_donate(),
                  self.sec_trust_contact()]
         name = self.V("name", "Tierschutzverein")
         return self.layout(f"{name} | Hunde aus dem Auslandstierschutz adoptieren",
@@ -824,10 +895,14 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         for key, lbl in (("kinder", "Kinder"), ("hunde", "Hunde"), ("katzen", "Katzen")):
             if d.get(key):
                 tags.append(f'<span class="tag{" no" if norm(d[key]) == "nein" else ""}">{lbl}: {esc(d[key])}</span>')
-        meta = " · ".join(x for x in (d.get("geschlecht"), d.get("alter"), d.get("groesse"), d.get("standort")) if x)
+        meta = " · ".join(x for x in (d.get("geschlecht"), d.get("alter"), d.get("groesse"), d.get("rasse"), d.get("standort"), d.get("land")) if x)
         stale = '<div class="banner-stale">Dieser Eintrag wurde länger nicht aktualisiert. Bitte frag kurz nach, ob der Hund noch bei uns ist.</div>' if d["stale"] else ""
         hint = f'<p><b>Hinweis:</b> {esc(d["hinweis"])}</p>' if d.get("hinweis") else ""
         body_txt = paragraphs(d.get("beschreibung"))
+        if d.get("kurz"):
+            body_txt = f'<p class="short">{esc(d["kurz"])}</p>' + body_txt
+        gallery = "".join(f'<a href="../{p}"><img src="../{p}" alt="Weiteres Foto von {esc(name)}" loading="lazy"></a>' for p in d["photos_more"])
+        gallery = f'<div class="gallery">{gallery}</div>' if gallery else ""
         reserved = d["cls"] == "res"
         subject = f"Anfrage zu {name}"
         text = f"Hallo, ich interessiere mich für {name} und würde gern mehr erfahren."
@@ -847,7 +922,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         picinner = (f'<img src="../{d["photo"]}" alt="Foto von {esc(name)}">' if d.get("photo") else '<svg><use href="#paw"/></svg>')
         urgent = (f'<p class="urgent-line"><b>Dringend.</b> {esc(d["urgent_why"] or name + " braucht schnell ein Zuhause.")}</p>') if d["urgent"] else ""
         body = f'''<section class="detail"><div class="wrap"><div class="crumb"><a href="../hunde.html">← Alle Hunde</a></div>
-<div class="dgrid"><div class="pic {d["tint"]}"><span class="badge {d["cls"]}">{esc(d["label"])}</span>{picinner}</div>
+<div class="dgrid"><div class="pics"><div class="pic {d["tint"]}"><span class="badge {d["cls"]}">{esc(d["label"])}</span>{picinner}</div>{gallery}</div>
 <div>{stale}<h2>{esc(name)}</h2>{urgent}<p class="meta">{esc(meta)}</p><div class="tags">{"".join(tags)}</div>
 <div class="facts">{"".join(facts)}</div>{body_txt}{hint}<div class="cta">{"".join(btns)}</div>
 <p class="note">Die Anfrage öffnet eine vorausgefüllte Nachricht an den Verein.</p>{upd}</div></div></div></section>'''
@@ -909,9 +984,9 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         shutil.copy(HERE / "assets" / "style.css", self.out / "style.css")
         shutil.copytree(HERE / "assets" / "fonts", self.out / "fonts")
         (self.out / "favicon.svg").write_text(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#3F6B57"/>'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="__HAUPT__"/>'
             '<g fill="#fff"><ellipse cx="17" cy="28" rx="5" ry="7"/><ellipse cx="29" cy="19" rx="5" ry="8"/><ellipse cx="42" cy="20" rx="5" ry="8"/>'
-            '<ellipse cx="50" cy="31" rx="4.5" ry="6.5"/><path d="M32 33c-7 0-14 8-14 14 0 4 4 6 8 6 3 0 4-1 6-1s3 1 6 1c4 0 8-2 8-6 0-6-7-14-14-14z"/></g></svg>',
+            '<ellipse cx="50" cy="31" rx="4.5" ry="6.5"/><path d="M32 33c-7 0-14 8-14 14 0 4 4 6 8 6 3 0 4-1 6-1s3 1 6 1c4 0 8-2 8-6 0-6-7-14-14-14z"/></g></svg>'.replace("__HAUPT__", self.colour("farbe_haupt") or "#AE5526"),
             encoding="utf-8")
         photo_dir = Path(self.args.photos).resolve() if self.args.photos else None
         self.photos = Photos(photo_dir, self.out, Path(self.args.cache).resolve())

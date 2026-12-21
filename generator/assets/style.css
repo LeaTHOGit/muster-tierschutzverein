@@ -398,3 +398,27 @@ footer .legal-line{display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:cent
 .grid .more-card:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @media(max-width:560px){.more-card .faces img{width:48px;height:48px}.more-card span{font-size:15px}.more-card em{font-size:13px;padding:8px 12px}}
 @media(max-width:560px){.grid .badge{top:auto;bottom:6px;left:6px;font-size:11px;max-width:calc(100% - 12px)}.grid .urgent{top:6px;bottom:auto;right:6px}}
+
+/* Ablauf, Wirkung, Fotogalerie, Status-Filter */
+.flow{padding:24px 0 64px}
+.flow h2{text-align:center;margin-bottom:32px}
+.flow ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:24px;counter-reset:s}
+.flow li{counter-increment:s;border-top:2px solid var(--line);padding-top:16px}
+.flow li::before{content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--olive);color:#fff;font-weight:700;margin-bottom:10px}
+.flow h3{font-family:"Fraunces",Georgia,serif;font-weight:500;font-size:21px;margin-bottom:6px}
+.flow p{color:var(--muted);font-size:16px}
+.impact{text-align:center;margin-bottom:36px}
+.impact h3{font-family:"Fraunces",Georgia,serif;font-weight:500;font-size:26px;margin-bottom:16px}
+.impact .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}
+.impact .tiles>*{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:22px 16px;text-decoration:none;color:inherit}
+.impact .tiles a:hover{border-color:var(--orange)}
+.impact b{display:block;font-family:"Fraunces",Georgia,serif;font-weight:500;font-size:38px;color:var(--orange)}
+.impact .note{margin-top:12px}
+.more3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.short{font-size:15px;margin:6px 0}
+.detail .short{font-size:19px;margin:14px 0}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+.filters .flags{flex-basis:100%}
+nav .logo i img,footer .logo i img{display:block;height:40px;width:auto;max-width:120px}
+@media(max-width:560px){.flow ol{grid-template-columns:1fr;gap:16px}}
