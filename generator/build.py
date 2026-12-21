@@ -346,7 +346,7 @@ class Site:
             if norm(d.get("groesse")) == "mittel":
                 d["groesse"] = "mittelgroß"
             d["foster"] = "pflege" in norm(r.get("standort"))
-            more = [u for u in re.split(r"[\s,;]+", r.get("weitere fotos") or "") if u]
+            more = [u for u in re.split(r"[\s,;]+", r.get("weitere_fotos") or "") if u]
             d["photos_more"] = [p for p in (self.photos.get(u, f"hund-{slug}-{k}", f"Hund {name}, Foto {k}")
                                             for k, u in enumerate(more[:8], start=2)) if p]
             u = (r.get("dringend") or "").strip()
@@ -432,9 +432,9 @@ class Site:
         num = re.sub(r"\D", "", self.V("whatsapp"))
         return f"https://wa.me/{num}?text={urllib.parse.quote(text)}" if num else ""
 
-    def form_url(self, dog):
+    def form_url(self, dog, field="anfrage_formular"):
         # Im Link darf HUND stehen; dort wird der Name des Hundes eingesetzt (vorausgefülltes Feld)
-        url = self.V("anfrage_formular").strip()
+        url = self.V(field).strip()
         return url.replace("HUND", urllib.parse.quote(dog)) if url.startswith("https://") else ""
 
     def pic(self, d, rel, size_note=""):
@@ -828,6 +828,10 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         tiers = ""
         if self.tabs["Patenschaften"]:
             cards = []
+            # Nie direkt eine E-Mail öffnen: Formular, sonst Hinweis zur Überweisung
+            pform = self.form_url("", "patenschaft_formular")
+            sponsor = (f'<a class="btn small" href="{esc(pform)}" target="_blank" rel="noopener">Patenschaft übernehmen</a>' if pform
+                       else '<p class="note">Per Überweisung, Verwendungszweck: Patenschaft</p>')
             for r in self.tabs["Patenschaften"]:
                 if not r.get("titel"):
                     continue
@@ -836,7 +840,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
                 price = (f"{esc(betrag)} € / Monat" if monthly else f"{esc(betrag)} €") if betrag else ""
                 cards.append(f'<div class="tier"><span class="k">{esc(r.get("rhythmus"))}</span><h3>{esc(r["titel"])}</h3>'
                              f'<div class="price">{price}</div><p>{esc(r.get("text"))}</p>'
-                             f'<a class="btn small" href="{esc(self.mail("Patenschaft: " + r["titel"], "Hallo, ich möchte gern eine Patenschaft übernehmen."))}">Patenschaft übernehmen</a></div>')
+                             f'{sponsor}</div>')
             tiers = f'<div class="tiers" id="patenschaft">{"".join(cards)}</div>'
         minis = []
         if self.V("mitglied_text"):
@@ -962,7 +966,9 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         elif video.startswith("http"):
             WARNINGS.append(f"Hunde: Video-Link von '{name}' muss mit https:// beginnen")
         if self.tabs["Patenschaften"]:
-            btns.append(f'<a class="btn ghost" href="{esc(self.mail("Patenschaft für " + name, "Hallo, ich möchte gern eine Patenschaft für " + name + " übernehmen."))}">Patenschaft übernehmen</a>')
+            pform = self.form_url(name, "patenschaft_formular")
+            attrs = f'href="{esc(pform)}" target="_blank" rel="noopener"' if pform else 'href="../index.html#patenschaft"'
+            btns.append(f'<a class="btn ghost" {attrs}>Patenschaft übernehmen</a>')
         upd = f'<p class="note">Zuletzt aktualisiert: {de_date(d["upd"])}</p>' if d["upd"] else ""
         picinner = (f'<img src="../{d["photo"]}" alt="Foto von {esc(name)}">' if d.get("photo") else '<svg><use href="#paw"/></svg>')
         urgent = (f'<p class="urgent-line"><b>Dringend.</b> {esc(d["urgent_why"] or name + " braucht schnell ein Zuhause.")}</p>') if d["urgent"] else ""
@@ -988,9 +994,10 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
             title = "Impressum"
         else:
             aufsicht = esc(n("aufsichtsbehoerde")) or "die zuständige Datenschutzaufsichtsbehörde"
-            form_note = (f'<p>Für Adoptionsanfragen verlinken wir ein Online-Formular eines externen Anbieters '
-                         f'({esc(urllib.parse.urlparse(n("anfrage_formular")).netloc)}). Erst wenn du den Link öffnest, verarbeitet dieser Anbieter deine Daten, '
-                         f'gegebenenfalls auch außerhalb der EU. Deine Angaben nutzen wir nur, um deine Anfrage zu bearbeiten.</p>') if self.form_url("") else ""
+            hosts = sorted({urllib.parse.urlparse(u).netloc for u in (self.form_url(""), self.form_url("", "patenschaft_formular")) if u})
+            form_note = (f'<p>Für Anfragen zu Adoption oder Patenschaft verlinken wir ein Online-Formular eines externen Anbieters '
+                         f'({esc(", ".join(hosts))}). Erst wenn du den Link öffnest, verarbeitet dieser Anbieter deine Daten, '
+                         f'gegebenenfalls auch außerhalb der EU. Deine Angaben nutzen wir nur, um deine Anfrage zu bearbeiten.</p>') if hosts else ""
             body = f'''<h1>Datenschutzerklärung</h1>
 <h2>1. Verantwortlicher</h2><p>{addr}<br>{contact}</p>
 <h2>2. Hosting und Server-Logfiles</h2>

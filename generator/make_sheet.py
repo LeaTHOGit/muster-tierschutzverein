@@ -29,6 +29,7 @@ VEREIN = [
   ("quittung_text", "", False, "Hinweis zur Spendenquittung, selbst prüfen")]),
  ("3. Kontakt und Mitmachen", [
   ("anfrage_formular", "", False, "Vorausgefüllter Formular-Link mit HUND. Leer = E-Mail"),
+  ("patenschaft_formular", "", False, "Formular-Link für Patenschaften, mit HUND. Leer = keine E-Mail, nur Hinweis"),
   ("telefon", "", False, ""), ("whatsapp", "", False, "Z. B. 4917012345678"),
   ("instagram", "", False, ""), ("facebook", "", False, ""), ("kontakt_text", "", False, "Z. B. wie schnell ihr antwortet"),
   ("besuch_text", "", False, ""), ("pflege_text", "", False, "Leer = kein Pflegestellen-Aufruf"),
