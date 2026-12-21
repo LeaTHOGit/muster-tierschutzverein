@@ -1,0 +1,57 @@
+# Baut die Seite aus dem Google Sheet und veröffentlicht sie auf GitHub Pages.
+# NICHT ERPROBT: dieser Ablauf wurde noch nicht mit einem echten Konto getestet.
+#
+# Einrichtung (einmalig, siehe README.md im Template-Ordner):
+#   1. Repository-Secret SHEET_ID setzen (Settings > Secrets and variables > Actions > Secrets)
+#   2. Settings > Pages > Source: GitHub Actions
+#   3. Settings > Actions > General > Workflow permissions: Read and write
+name: Seite bauen und veröffentlichen
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"      # alle 30 Minuten das Sheet abholen
+  workflow_dispatch:             # Knopf "Run workflow" zum sofortigen Bauen
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write                 # damit der Ablauf sich selbst wieder einschalten kann (siehe unten)
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install segno pillow
+      - name: Seite bauen
+        run: python generator/build.py --sheet-id "${{ secrets.SHEET_ID }}" --photos fotos --out site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      # GitHub schaltet zeitgesteuerte Abläufe in öffentlichen Repositories nach 60 Tagen
+      # ohne Aktivität ab. Dieser Schritt schaltet den Ablauf bei jedem Lauf wieder ein.
+      # UNGEPRÜFT: vor dem Verlassen auf diese Seite ein paar Monate beobachten.
+      - name: Ablauf aktiv halten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable build.yml --repo "${{ github.repository }}" || true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
