@@ -494,3 +494,4 @@ nav .logo i img,footer .logo i img{display:block;height:40px;width:auto;max-widt
   .teaser:has(.more-card) .head .btn{display:none}
   .more3 .mini:not(:has(a)) p{display:block;font-size:14px}
 }
+.clip{display:block;width:100%;max-height:480px;margin:14px 0;border-radius:14px;background:#000}

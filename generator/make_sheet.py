@@ -54,22 +54,22 @@ VEREIN = [
   ("hunde_anzeigen", "ja", False, "ja / nein"), ("senior_ab_jahren", "8", False, "Ab diesem Alter: Senior"),
   ("veraltet_nach_tagen", "60", False, ""), ("veraltet_modus", "hinweis", False, "hinweis / ausblenden")] + [
   (f"text_{k}_titel", "", False, f"Leer = „{v}“") for k, v in (
-   ("mission", "Wofür wir arbeiten"), ("hunde", "Diese Hunde warten auf dich"), ("angekommen", "Angekommen"), ("adoption", "So läuft die Adoption"),
+   ("mission", "Wofür wir uns einsetzen"), ("hunde", "Diese Hunde warten auf dich"), ("angekommen", "Angekommen"), ("adoption", "So läuft die Adoption"),
    ("team", "Die Menschen hinter den Pfoten"), ("pflege", "Wir suchen Pflegestellen"),
    ("teaser", "Auf der Suche nach einem Zuhause"), ("banner", "Gemeinsam können wir etwas bewegen"), ("spenden", "Spenden und Patenschaften"))]),
 ]
 TABS = {
  "Hunde": (["Name", "Geschlecht", "Rasse", "Alter", "Altersgruppe", "Größe", "Land", "Standort", "Status", "Dringend", "Ausreise", "Kinder", "Hunde", "Katzen",
-            "Gechippt", "Geimpft", "Kastriert", "Mittelmeertest", "Schutzgebühr", "Kurz", "Beschreibung", "Hinweis", "Foto", "Weitere Fotos", "Aktualisiert"], []),
+            "Gechippt", "Geimpft", "Kastriert", "Mittelmeertest", "Schutzgebühr", "Kurz", "Beschreibung", "Hinweis", "Foto", "Weitere Fotos", "Video", "Aktualisiert"], []),
  "Vermittelt": (["Name", "Land", "Foto", "Zitat", "Datum"], []),
  "Team": (["Vorname", "Rolle", "Satz", "Foto"], []),
  "Termine": (["Datum", "Titel", "Ort"], []),
  "Ablauf": (["Titel", "Text"], [
-   ["Hund kennenlernen", "Schau dir unsere Hunde an und finde einen, der zu dir passen könnte."],
-   ["Kontakt aufnehmen", "Fülle das Anfrageformular aus."],
+   ["Hund kennenlernen", "Schau dir unsere Hunde an und finde einen Hund, der zu dir passt."],
+   ["Kontakt aufnehmen", "Fülle unser Anfrageformular aus."],
    ["Kennenlernen", "Sprich mit unserem Team und vereinbare ein Treffen."],
-   ["Vorbereitung", "Vorkontrolle, Unterlagen und, falls nötig, die Reise."],
-   ["Gemeinsam ankommen", "Begrüße dein neues Familienmitglied. Wir sind auch danach für dich da."]]),
+   ["Vorbereitung", "Vorkontrolle, Formalitäten und gegebenenfalls die Reisevorbereitung."],
+   ["Gemeinsam ankommen", "Heiße dein neues Familienmitglied willkommen. Wir sind auch danach für dich da."]]),
  "FAQ": (["Frage", "Antwort"], [[q, ""] for q in ("Was kostet die Adoption?", "Kann ich den Hund vorher kennenlernen?",
                                                  "Wie reist der Hund nach Deutschland?", "Was passiert, wenn es nicht passt?")]),
  "Patenschaften": (["Titel", "Rhythmus", "Betrag", "Text"], []),

@@ -165,6 +165,36 @@ class Photos:
         im.save(self.img_dir / "logo.png", "PNG", optimize=True)
         return "img/logo.png"
 
+    VIDEO_MAX_MB = 40
+
+    def video(self, value: str, stem: str, what: str) -> str | None:
+        """Kopiert ein Video aus Drive oder dem Fotoordner in die Seite. Gibt 'video/<datei>' zurück oder None."""
+        try:
+            limit = self.VIDEO_MAX_MB * 1024 * 1024
+            if re.match(r"https?://", value):
+                req = urllib.request.Request(self._fix_drive(value), headers={"User-Agent": "tierschutz-template-build"})
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    data = r.read(limit + 1)
+            else:
+                with open((self.photo_dir or Path(".")) / value, "rb") as f:
+                    data = f.read(limit + 1)
+            if len(data) > limit:
+                raise ValueError(f"größer als {self.VIDEO_MAX_MB} MB, bitte kürzen")
+            if data[4:8] == b"ftyp":
+                ext = "mp4"
+            elif data[:4] == bytes.fromhex("1a45dfa3"):
+                ext = "webm"
+            else:
+                raise ValueError("keine Videodatei (ist die Datei in Drive für alle mit dem Link freigegeben?)")
+            folder = self.img_dir.parent / "video"
+            folder.mkdir(exist_ok=True)
+            name = f"{slugify(stem)}.{ext}"
+            (folder / name).write_bytes(data)
+            return f"video/{name}"
+        except Exception as e:  # noqa: BLE001
+            WARNINGS.append(f"Video für {what} wird nicht abgespielt: {e}")
+            return None
+
     def get(self, value: str, stem: str, what: str) -> str | None:
         """Returns 'img/<file>.jpg' (relative to site root) or None."""
         value = (value or "").strip()
@@ -313,6 +343,8 @@ class Site:
             d["photo"] = self.photos.get(r.get("foto"), "hund-" + slug, f"Hund {name}")
             d["photo_thumb"] = d["photo"]
             d["age"] = self.age_group(r)
+            if norm(d.get("groesse")) == "mittel":
+                d["groesse"] = "mittelgroß"
             d["foster"] = "pflege" in norm(r.get("standort"))
             more = [u for u in re.split(r"[\s,;]+", r.get("weitere fotos") or "") if u]
             d["photos_more"] = [p for p in (self.photos.get(u, f"hund-{slug}-{k}", f"Hund {name}, Foto {k}")
@@ -576,9 +608,9 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
                            og_image=self.first_img(), canonical_path="hunde.html")
 
     SAMPLE_MISSION = (
-        ("Retten", "Beispieltext: Woher die Hunde kommen und in welcher Lage sie sind."),
-        ("Versorgen", "Beispieltext: Was vor Ort passiert, zum Beispiel Tierarzt, Futter und Kastrationen."),
-        ("Vermitteln", "Beispieltext: Wie ihr ein passendes Zuhause sucht und die Familien begleitet."))
+        ("Retten", "Beispieltext: Woher die Hunde kommen und in welchen Lebensumständen sie sich befinden."),
+        ("Versorgen", "Beispieltext: Wie die Hunde vor Ort versorgt werden, beispielsweise durch tierärztliche Betreuung, Futter und Kastrationen."),
+        ("Vermitteln", "Beispieltext: Wie wir ein passendes Zuhause für die Hunde finden und die neuen Familien begleiten."))
 
     def mission_points(self):
         pts = [(self.V(f"mission_{i}_titel"), self.V(f"mission_{i}_text")) for i in (1, 2, 3)]
@@ -590,7 +622,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         if not pts:
             return ""
         cols = "".join(f'<div class="point"><h3>{esc(t)}</h3><p>{esc(x)}</p></div>' for t, x in pts)
-        return (f'<section id="mission" class="mission"><div class="wrap"><h2>{self.T("mission_titel", "Wofür wir arbeiten")}</h2>'
+        return (f'<section id="mission" class="mission"><div class="wrap"><h2>{self.T("mission_titel", "Wofür wir uns einsetzen")}</h2>'
                 f'<div class="points">{cols}</div></div></section>')
 
     def sec_stats(self):
@@ -635,7 +667,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
                  + toggle("foster:1", "In Pflegestelle", lambda d: d["foster"])
                  + toggle("where:ausland", "Noch im Ausland", lambda d: d["where"] == "ausland")
                  + toggle("urgent:1", "Dringend", lambda d: d["urgent"]))
-        sizes = [(f"size:{k}", l) for k, l in (("klein", "Klein"), ("mittel", "Mittel"), ("gross", "Groß")) if any(d["size"] == k for d in self.dogs)]
+        sizes = [(f"size:{k}", l) for k, l in (("klein", "Klein"), ("mittel", "Mittelgroß"), ("gross", "Groß")) if any(d["size"] == k for d in self.dogs)]
         return (f'<div class="filters"><div class="chips" role="group" aria-label="Alter">{"".join(ages)}</div>'
                 f'<div class="more-f">{select("size", "Größe", sizes)}</div>'
                 f'<div class="chips flags" role="group" aria-label="Status">{flags}</div></div>'
@@ -756,7 +788,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
     def sec_help(self):
         cards = ['<a class="h" href="#spenden"><h3>Spenden</h3><p>Futter, Tierarzt und Transport werden durch Spenden bezahlt.</p><span>Jetzt spenden →</span></a>']
         if self.tabs["Patenschaften"]:
-            cards.append('<a class="h" href="#patenschaft"><h3>Patenschaft</h3><p>Regelmäßig helfen, solange ein Hund noch auf sein Zuhause wartet.</p><span>Pate werden →</span></a>')
+            cards.append('<a class="h" href="#patenschaft"><h3>Patenschaft</h3><p>Regelmäßig helfen, solange ein Hund noch auf sein Zuhause wartet.</p><span>Patenschaft übernehmen →</span></a>')
         if self.V("pflege_text"):
             cards.append(f'<a class="h" href="{esc(self.mail("Pflegestelle werden"))}"><h3>Pflegestelle</h3><p>Einen Hund auf Zeit aufnehmen, bis die richtige Familie da ist.</p><span>Mehr erfahren →</span></a>')
         if self.V("mitglied_text"):
@@ -788,11 +820,11 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
                 f'{amounts}<div class="row">{pp_btn}<a class="btn ghost" href="#ueberweisung">Per Überweisung</a></div></div>')
         qr = self.giro_qr()
         qr_html = f'<div class="qr">{qr}</div>' if qr else ""
-        bic = f'<div><small>BIC</small>{esc(self.V("bic"))}</div>' if self.V("bic") else ""
+        bic = f'<div><small>BIC</small> {esc(self.V("bic"))}</div>' if self.V("bic") else ""
         right = (f'<div class="panel" id="ueberweisung"><h3>Per Überweisung</h3><p>Scanne den Code mit deiner Banking-App.</p>'
-                 f'<div class="pay">{qr_html}<div class="bankl"><div><small>Kontoinhaber</small>{esc(self.V("kontoinhaber"))}</div>'
-                 f'<div><small>IBAN</small>{esc(iban_pretty(self.V("iban")))}</div>{bic}'
-                 f'<div><small>Verwendungszweck</small>{esc(self.V("verwendungszweck", "Spende"))}</div></div></div></div>')
+                 f'<div class="pay">{qr_html}<div class="bankl"><div><small>Kontoinhaber</small> {esc(self.V("kontoinhaber"))}</div>'
+                 f'<div><small>IBAN</small> {esc(iban_pretty(self.V("iban")))}</div>{bic}'
+                 f'<div><small>Verwendungszweck</small> {esc(self.V("verwendungszweck", "Spende"))}</div></div></div></div>')
         tiers = ""
         if self.tabs["Patenschaften"]:
             cards = []
@@ -804,7 +836,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
                 price = (f"{esc(betrag)} € / Monat" if monthly else f"{esc(betrag)} €") if betrag else ""
                 cards.append(f'<div class="tier"><span class="k">{esc(r.get("rhythmus"))}</span><h3>{esc(r["titel"])}</h3>'
                              f'<div class="price">{price}</div><p>{esc(r.get("text"))}</p>'
-                             f'<a class="btn small" href="{esc(self.mail("Patenschaft: " + r["titel"], "Hallo, ich möchte gern Pate werden."))}">Pate werden</a></div>')
+                             f'<a class="btn small" href="{esc(self.mail("Patenschaft: " + r["titel"], "Hallo, ich möchte gern eine Patenschaft übernehmen."))}">Patenschaft übernehmen</a></div>')
             tiers = f'<div class="tiers" id="patenschaft">{"".join(cards)}</div>'
         minis = []
         if self.V("mitglied_text"):
@@ -819,7 +851,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
             el = f'<a href="{esc(self.V("einkaufen_link"))}" rel="noopener">Zum Portal →</a>' if self.V("einkaufen_link") else ""
             minis.append(f'<div class="mini"><h3>Beim Einkaufen helfen</h3><p>{esc(self.V("einkaufen_text"))}</p>{el}</div>')
         if self.tabs["Patenschaften"] and self.show_dogs:
-            minis.append('<div class="mini"><h3>Patenschaft für einen Hund</h3><p>Such dir einen Hund aus und unterstütze ihn, bis er ein Zuhause hat.</p><a href="hunde.html">Hund aussuchen →</a></div>')
+            minis.append('<div class="mini"><h3>Patenschaft für einen Hund</h3><p>Such dir einen Hund aus und hilf mit, bis ein Zuhause gefunden ist.</p><a href="hunde.html">Hund aussuchen →</a></div>')
         if self.V("ehrenamt_text"):
             link = self.V("ehrenamt_link")
             href = esc(link) if link else esc(self.mail("Ich möchte ehrenamtlich helfen"))
@@ -842,7 +874,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         for r in sorted(self.tabs["Termine"], key=lambda r: r.get("datum", "")):
             d = parse_date(r.get("datum"))
             if d and d >= TODAY and r.get("titel"):
-                events.append(f'<div class="ev"><div class="date">{d.day}. {MONTHS[d.month - 1][:3]}.<br><small>{d.year}</small></div>'
+                events.append(f'<div class="ev"><div class="date">{d.day}. {MONTHS[d.month - 1]}<br><small>{d.year}</small></div>'
                               f'<div><b>{esc(r["titel"])}</b><span class="m">{esc(r.get("ort"))}</span></div></div>')
         ev_panel = f'<div class="panel"><h3>Termine</h3><p></p>{"".join(events[:5])}</div>' if events else ""
         btns = [f'<a class="btn small" href="{esc(self.mail("Anfrage an den Verein"))}">E-Mail schreiben</a>']
@@ -917,15 +949,27 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         wa = self.whatsapp(text)
         if wa:
             btns.append(f'<a class="btn ghost" href="{esc(wa)}" rel="noopener">Per WhatsApp fragen</a>')
+        # Videos aus Drive werden in die Seite kopiert. Andere Links (z. B. Instagram) werden nur verlinkt.
+        video = (d.get("video") or "").strip()
+        clip, stored = "", None
+        if video and ("drive.google.com" in video or not video.startswith("http")):
+            stored = self.photos.video(video, "hund-" + d["slug"], f"Hund {name}")
+        if stored:
+            poster = f' poster="../{d["photo"]}"' if d.get("photo") else ""
+            clip = f'<video class="clip" controls playsinline preload="none"{poster} src="../{stored}" aria-label="Video von {esc(name)}"></video>'
+        elif video.startswith("https://"):
+            clip = f'<p><a class="btn ghost" href="{esc(video)}" target="_blank" rel="noopener">▶ Video von {esc(name)} ansehen</a></p>'
+        elif video.startswith("http"):
+            WARNINGS.append(f"Hunde: Video-Link von '{name}' muss mit https:// beginnen")
         if self.tabs["Patenschaften"]:
-            btns.append(f'<a class="btn ghost" href="{esc(self.mail("Patenschaft für " + name, "Hallo, ich möchte gern Pate für " + name + " werden."))}">Pate werden</a>')
+            btns.append(f'<a class="btn ghost" href="{esc(self.mail("Patenschaft für " + name, "Hallo, ich möchte gern eine Patenschaft für " + name + " übernehmen."))}">Patenschaft übernehmen</a>')
         upd = f'<p class="note">Zuletzt aktualisiert: {de_date(d["upd"])}</p>' if d["upd"] else ""
         picinner = (f'<img src="../{d["photo"]}" alt="Foto von {esc(name)}">' if d.get("photo") else '<svg><use href="#paw"/></svg>')
         urgent = (f'<p class="urgent-line"><b>Dringend.</b> {esc(d["urgent_why"] or name + " braucht schnell ein Zuhause.")}</p>') if d["urgent"] else ""
         body = f'''<section class="detail"><div class="wrap"><div class="crumb"><a href="../hunde.html">← Alle Hunde</a></div>
 <div class="dgrid"><div class="pics"><div class="pic {d["tint"]}"><span class="badge {d["cls"]}">{esc(d["label"])}</span>{picinner}</div>{gallery}</div>
 <div>{stale}<h2>{esc(name)}</h2>{urgent}<p class="meta">{esc(meta)}</p><div class="tags">{"".join(tags)}</div>
-<div class="facts">{"".join(facts)}</div>{body_txt}{hint}<div class="cta">{"".join(btns)}</div>
+<div class="facts">{"".join(facts)}</div>{clip}{body_txt}{hint}<div class="cta">{"".join(btns)}</div>
 <p class="note">Die Anfrage öffnet eine vorausgefüllte Nachricht an den Verein.</p>{upd}</div></div></div></section>'''
         return self.layout(f"{name} sucht ein Zuhause | {self.V('name')}",
                            f"{name}: {meta}"[:155], body, rel="../", og_image=d.get("photo"), canonical_path=f"hunde/{d['slug']}.html")
