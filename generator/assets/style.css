@@ -425,3 +425,72 @@ nav .logo i img,footer .logo i img{display:block;height:40px;width:auto;max-widt
 /* eigenes Bannerfoto: mehr Platz und flacher Bogen, damit ein Gruppenbild ganz zu sehen ist */
 @media(min-width:961px){.banner.own{grid-template-columns:2fr 3fr}.banner.own img{clip-path:ellipse(104% 140% at 104% 50%);max-height:none;object-position:50% 50%}.banner.own .txt{padding:40px 28px 40px 40px}}
 @media(max-width:960px){.banner.own img{min-height:0;height:auto;max-height:none;aspect-ratio:16/9}}
+/* Handy: kompakter, weniger Scrollen */
+@media(max-width:560px){
+  section{padding-top:36px !important;padding-bottom:12px !important}
+  section h2{font-size:27px}
+  .head{margin-bottom:16px !important}
+  .lead-hero .wrap{padding-top:40px;padding-bottom:22px}
+  .lead-hero h1{font-size:34px;margin-bottom:12px}
+  .lead-hero p{font-size:17px;margin-bottom:18px}
+  .lead-hero>img{aspect-ratio:16/10}
+
+  .ways{gap:16px 0;padding-top:20px}
+  .way p{display:none}
+  .way .ico{width:34px;height:34px}
+  .way h3{font-size:18px;margin:4px 0 0}
+  .teaser{padding-top:28px !important}
+
+  .flow h2{margin-bottom:16px}
+  .flow ol{gap:12px}
+  .flow li{display:grid;grid-template-columns:36px 1fr;column-gap:12px;border-top:0;padding-top:0}
+  .flow li::before{grid-row:span 2;width:32px;height:32px;margin:0}
+  .flow h3{font-size:18px;margin:0}
+  .flow p{font-size:15px;margin:0}
+
+  .banner .txt{padding:24px 20px}
+  .banner h2{margin-bottom:8px}
+  .banner p{margin-bottom:14px}
+
+  .mission h2{margin-bottom:12px}
+  .mission .points{display:block}
+  .mission .point{padding:10px 0;margin:0;text-align:left}
+  .mission .point h3{font-size:19px;margin:0 0 2px}
+  .mission .point p{font-size:15px;margin:0}
+
+  .people .story .big{font-size:17px;line-height:1.5}
+  .people .rect{display:none}
+
+  /* Reihen zum Wischen, die nächste Karte schaut hervor */
+  .team,.tiers,.trust{display:flex !important;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;margin:20px -20px 0;padding:0 20px 10px;scroll-padding:0 20px}
+  .team>*,.tiers>*,.trust>*{flex:0 0 70%;scroll-snap-align:start;margin:0}
+  .team>*{flex-basis:42%}
+
+  .impact{margin-bottom:20px}
+  .impact h3{font-size:21px;margin-bottom:10px}
+  .impact .tiles{grid-template-columns:repeat(3,1fr);gap:8px}
+  .impact .tiles>*{padding:12px 6px}
+  .impact b{font-size:26px}
+  .impact span{font-size:12.5px;line-height:1.3;display:block;overflow-wrap:break-word;hyphens:auto}
+  .impact .note{font-size:12px;margin-top:8px}
+
+  .don{gap:12px !important}
+  .don .panel{padding:18px !important}
+  .don .qr,.don #ueberweisung>p{display:none}  /* den eigenen Bildschirm kann man nicht scannen */
+
+  .more3{grid-template-columns:1fr 1fr !important;gap:14px !important;margin-top:24px !important}
+  .more3 .mini p{display:none}
+  .more3 .mini h3{font-size:16px}
+  .tax{font-size:14px}
+
+  footer{padding:28px 0 20px}
+  footer .cols{grid-template-columns:1fr 1fr !important;gap:16px}
+  footer .cols .logo,footer .claim{grid-column:1/-1}
+  footer .claim{font-size:19px;margin:0}
+  footer .legal-line{margin-top:18px}
+}
+@media(max-width:560px){
+  .teaser .card .short,.teaser .head p{display:none}
+  .teaser:has(.more-card) .head .btn{display:none}
+  .more3 .mini:not(:has(a)) p{display:block;font-size:14px}
+}
