@@ -13,6 +13,7 @@ invalid, or the organisation has not confirmed its legal texts.
 Use --draft to build anyway with yellow placeholders (never publish a draft).
 """
 import os
+import hashlib
 import argparse
 import csv
 import datetime as dt
@@ -132,6 +133,10 @@ def iban_pretty(iban: str) -> str:
 
 
 # ----------------------------------------------------------------- photos
+# Neue Gestaltung = neue Adresse, damit Browser keine alte style.css aus dem Zwischenspeicher nehmen
+CSS_VERSION = hashlib.sha256((Path(__file__).resolve().parent / "assets" / "style.css").read_bytes()).hexdigest()[:8]
+
+
 class Photos:
     def __init__(self, photo_dir: Path | None, out_dir: Path, cache_dir: Path):
         self.photo_dir = photo_dir
@@ -396,7 +401,7 @@ class Site:
         return f'''<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title><meta name="description" content="{esc(desc)}">
-<link rel="icon" href="{rel}favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="{rel}style.css">{og}{noindex}
+<link rel="icon" href="{rel}favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="{rel}style.css?v={CSS_VERSION}">{og}{noindex}
 </head><body>{self.SYMBOLS}{sample}{nav}{body}{footer}
 <script>
 (function(){{
@@ -426,7 +431,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
     }
 
     def icon(self, name):
-        return f'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{self.ICONS[name]}</svg>'
+        return f'<svg class="ico" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">{self.ICONS[name]}</svg>'
 
     def nav(self, rel):
         home = f"{rel}index.html"
@@ -471,8 +476,8 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         cta = (f'<a class="btn light" href="hunde.html">Unsere Hunde ansehen →</a>' if self.show_dogs
                else '<a class="btn light" href="#spenden">Mit einer Spende helfen →</a>')
         art = f'<img src="{img}" alt="">' if img else ""
-        wave = '<svg class="wave {}" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true"><path d="{}"/></svg>'
-        spark = '<svg class="spark" viewBox="0 0 60 60" aria-hidden="true"><path d="M14 8 24 26M4 28l17 9M34 4l-1 17"/></svg>'
+        wave = '<svg class="wave {}" width="100%" height="34" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true"><path d="{}"/></svg>'
+        spark = '<svg class="spark" width="48" height="48" viewBox="0 0 60 60" aria-hidden="true"><path d="M14 8 24 26M4 28l17 9M34 4l-1 17"/></svg>'
         return (f'<header class="lead-hero{" wide" if own else ""}{"" if art else " noimg"}">{art}'
                 + wave.format("top", "M0 0H1440V8C1120 40 760 0 430 18 250 28 110 34 0 30Z")
                 + f'<div class="wrap"><div class="txt">{spark}<h1>{accent(self.V("hero_titel"))}</h1>'
