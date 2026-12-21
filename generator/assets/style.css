@@ -422,3 +422,6 @@ footer .legal-line{display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:cent
 .filters .flags{flex-basis:100%}
 nav .logo i img,footer .logo i img{display:block;height:40px;width:auto;max-width:120px}
 @media(max-width:560px){.flow ol{grid-template-columns:1fr;gap:16px}}
+/* eigenes Bannerfoto: mehr Platz und flacher Bogen, damit ein Gruppenbild ganz zu sehen ist */
+@media(min-width:961px){.banner.own{grid-template-columns:2fr 3fr}.banner.own img{clip-path:ellipse(104% 140% at 104% 50%);max-height:none;object-position:50% 50%}.banner.own .txt{padding:40px 28px 40px 40px}}
+@media(max-width:960px){.banner.own img{min-height:0;height:auto;max-height:none;aspect-ratio:16/9}}

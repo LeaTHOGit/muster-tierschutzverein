@@ -560,10 +560,11 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
 
     def sec_banner(self):
         photos = self.wide_photos()
-        img = self.photos.get(self.V("spenden_foto"), "banner", "Spendenbanner") or (photos[1] if len(photos) > 1 else "")
+        own = self.photos.get(self.V("spenden_foto"), "banner", "Spendenbanner")
+        img = own or (photos[1] if len(photos) > 1 else "")
         art = f'<img src="{img}" alt="" loading="lazy">' if img else ""
         text = esc(self.V("banner_text", "Deine Unterstützung hilft uns, Hunde zu versorgen und ein Zuhause für sie zu finden."))
-        return (f'<div class="wrap"><div class="banner{"" if art else " noimg"}"><div class="txt">'
+        return (f'<div class="wrap"><div class="banner{" own" if own else ""}{"" if art else " noimg"}"><div class="txt">'
                 f'<h2>{self.T("banner_titel", "Gemeinsam können wir etwas bewegen")}</h2><p>{text}</p>'
                 f'<a class="btn light" href="#spenden">Jetzt spenden →</a></div>{art}</div></div>')
 
