@@ -17,7 +17,8 @@ VEREIN = [
   ("mission_2_titel", "Versorgen", False, ""), ("mission_2_text", "", False, ""),
   ("mission_3_titel", "Vermitteln", False, ""), ("mission_3_text", "", False, ""),
   ("hero_eyebrow", "", False, "Z. B. Tierschutz aus Rumänien"),
-  ("hero_foto", "", False, "Foto von eurem Verein oder der Station. Leer = kein Foto"),
+  ("hero_foto", "", False, "Breites Titelfoto, Motiv rechts. Leer = ein Hundefoto"),
+  ("spenden_foto", "", False, "Breites Foto neben dem Spendenaufruf"), ("banner_text", "", False, "Ein Satz zum Spendenaufruf"),
   ("hunde_intro", "", False, "Kurzer Text über der Hundeliste"),
   ("geschichte_text", "", False, "Wie alles begann"), ("geschichte_name", "", False, ""),
   ("geschichte_rolle", "", False, ""), ("geschichte_foto", "", False, "Google-Drive-Link")]),
@@ -49,7 +50,7 @@ VEREIN = [
   (f"text_{k}_titel", "", False, f"Leer = „{v}“") for k, v in (
    ("mission", "Wofür wir arbeiten"), ("hunde", "Diese Hunde warten auf dich"), ("angekommen", "Angekommen"), ("adoption", "So läuft die Adoption"),
    ("team", "Die Menschen hinter den Pfoten"), ("pflege", "Wir suchen Pflegestellen"),
-   ("helfen", "So kannst du helfen"), ("spenden", "Spenden und Patenschaften"))]),
+   ("teaser", "Auf der Suche nach einem Zuhause"), ("banner", "Gemeinsam können wir etwas bewegen"), ("spenden", "Spenden und Patenschaften"))]),
 ]
 TABS = {
  "Hunde": (["Name", "Geschlecht", "Alter", "Altersgruppe", "Größe", "Land", "Standort", "Status", "Dringend", "Ausreise", "Kinder", "Hunde", "Katzen",

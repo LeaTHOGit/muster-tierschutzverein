@@ -383,9 +383,14 @@ class Site:
         og += f'<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:type" content="website"><meta property="og:locale" content="de_DE">'
         sample = '<div class="notice sample">Beispielseite mit erfundenen Daten. So sieht eine fertige Seite aus.</div>' if self.sample else ""
         nav = self.nav(rel)
-        footer = (f'<footer><div class="wrap"><div><a href="{rel}impressum.html">Impressum</a>'
-                  f'<a href="{rel}datenschutz.html">Datenschutz</a><a href="{rel}index.html#kontakt">Kontakt</a></div>'
-                  f'<div>Diese Seite nutzt keine Cookies und keine Tracker.</div></div></footer>')
+        social = "".join(f'<a href="{esc(self.V(k))}" rel="noopener">{l}</a>'
+                         for k, l in (("instagram", "Instagram"), ("facebook", "Facebook")) if self.V(k))
+        social = f'<div><b>Folgt uns</b>{social}</div>' if social else ""
+        footer = (f'<footer><div class="wrap cols"><div class="logo"><i>{self.logo_svg()}</i><span>{name}</span></div>'
+                  f'<div><b>Schreib uns</b><a href="{esc(self.mail("Frage"))}">{esc(self.V("email"))}</a></div>{social}'
+                  f'<p class="claim">{self.T("footer_spruch", "Jeder Hund verdient ein Zuhause.")}</p></div>'
+                  f'<div class="wrap legal-line"><a href="{rel}impressum.html">Impressum</a><a href="{rel}datenschutz.html">Datenschutz</a>'
+                  f'<span>Diese Seite nutzt keine Cookies und keine Tracker.</span></div></footer>')
         # Beispielseiten sollen nicht in Suchmaschinen auftauchen
         noindex = '<meta name="robots" content="noindex">' if self.sample else ""
         return f'''<!DOCTYPE html>
@@ -413,34 +418,114 @@ var menu=document.querySelector('.menu');
 if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) menu.open=false}});
 </script></body></html>'''
 
+    ICONS = {
+        "heart": '<path d="M12 20.5S3 15 3 8.8C3 6 5.1 4 7.6 4c1.8 0 3.4 1 4.4 2.6C13 5 14.600 4 16.400 4 18.900 4 21 6 21 8.8c0 6.200-9 11.700-9 11.700z"/>',
+        "home": '<path d="M3 11 12 3.500 21 11"/><path d="M5.500 9.500V20.500h13V9.500"/><path d="M10 20.500v-6h4v6"/>',
+        "give": '<path d="M3 14.500h3.500l5 1.500c1.500.5 1.200 2.500-.5 2.500H8"/><path d="M6.500 20.500 13 21.500l8-4c.9-1-.2-2.600-1.700-2L14.500 17"/><path d="M14.500 11.500S10 9 10 6.200C10 4.800 11 3.800 12.300 3.800c.9 0 1.700.5 2.200 1.300.5-.8 1.300-1.300 2.200-1.300C18 3.800 19 4.800 19 6.200c0 2.800-4.500 5.300-4.500 5.300z"/>',
+        "book": '<path d="M12 6.500C10 4.800 7 4.500 3 5v13.500c4-.5 7-.2 9 1.500 2-1.700 5-2 9-1.500V5c-4-.5-7-.2-9 1.500z"/><path d="M12 6.500V20"/>',
+    }
+
+    def icon(self, name):
+        return f'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{self.ICONS[name]}</svg>'
+
     def nav(self, rel):
+        home = f"{rel}index.html"
         links = []
         if self.show_dogs:
-            links.append(("Unsere Hunde", "#hunde"))
-        if self.tabs["Ablauf"]:
-            links.append(("Adoption", "#adoption"))
-        if self.has_people:
-            links.append(("Über uns", "#menschen"))
-        links.append(("Helfen", "#helfen"))
-        links.append(("Kontakt", "#kontakt"))
+            links.append(("Adoptieren", f"{rel}hunde.html"))
+        if self.V("pflege_text"):
+            links.append(("Pflegestelle", self.mail("Pflegestelle werden")))
+        links.append(("Unterstützen", home + "#spenden"))
         if self.mission_points():
-            links.insert(0, ("Mission", "#mission"))
-        items = "".join(f'<a href="{rel}index.html{h}">{esc(t)}</a>' for t, h in links)
-        return (f'<nav><div class="wrap"><a class="logo" href="{rel}index.html"><i>{self.logo_svg()}</i>{esc(self.V("name", "Tierschutzverein"))}</a>'
-                f'<div class="links">{items}</div><details class="menu"><summary>Menü</summary><div>{items}</div></details><a class="btn small" href="{rel}index.html#spenden">Spenden</a></div></nav>')
+            links.append(("Mission", home + "#mission"))
+        if self.has_people:
+            links.append(("Über uns", home + "#menschen"))
+        links.append(("Kontakt", home + "#kontakt"))
+        items = "".join(f'<a href="{esc(h)}">{t}</a>' for t, h in links)
+        return (f'<nav><div class="wrap"><a class="logo" href="{home}"><i>{self.logo_svg()}</i><span>{esc(self.V("name", "Tierschutzverein"))}</span></a>'
+                f'<div class="links">{items}</div><details class="menu"><summary>Menü</summary><div>{items}</div></details>'
+                f'<a class="btn small donate" href="{home}#spenden">{self.icon("heart")}Spenden</a></div></nav>')
 
     # ---- sections
+    def wide_photos(self):
+        # Fotos nach Querformat sortiert, damit Titelbild und Spendenbanner gut passen
+        from PIL import Image
+        found = []
+        for d in self.arrived_from_dogs + self.dogs:
+            if d.get("photo"):
+                found.append(d["photo"])
+        for i, r in enumerate(self.tabs["Vermittelt"]):
+            if r.get("name") and r.get("foto"):
+                img = self.photos.get(r.get("foto"), "angekommen-" + slugify(r["name"]), f"Angekommen {r['name']}")
+                if img:
+                    found.append(img)
+        def ratio(path):
+            with Image.open(self.out / path) as im:
+                return im.width / im.height
+        return sorted(dict.fromkeys(found), key=ratio, reverse=True)
+
     def sec_hero(self):
-        # Startseite beginnt mit dem Auftrag des Vereins. Ein Foto nur, wenn der Verein selbst eines angibt.
-        hero_img = self.photos.get(self.V("hero_foto"), "hero", "Startseite")
-        art = f'<figure class="art"><img src="{hero_img}" alt=""></figure>' if hero_img else ""
-        cta = f'<a class="btn" href="#spenden">Mit einer Spende helfen</a>'
+        photos = self.wide_photos()
+        own = self.photos.get(self.V("hero_foto"), "hero", "Startseite")
+        img = own or (photos[0] if photos else "")
+        cta = (f'<a class="btn light" href="hunde.html">Unsere Hunde ansehen →</a>' if self.show_dogs
+               else '<a class="btn light" href="#spenden">Mit einer Spende helfen →</a>')
+        art = f'<img src="{img}" alt="">' if img else ""
+        wave = '<svg class="wave {}" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true"><path d="{}"/></svg>'
+        spark = '<svg class="spark" viewBox="0 0 60 60" aria-hidden="true"><path d="M14 8 24 26M4 28l17 9M34 4l-1 17"/></svg>'
+        return (f'<header class="lead-hero{" wide" if own else ""}{"" if art else " noimg"}">{art}'
+                + wave.format("top", "M0 0H1440V8C1120 40 760 0 430 18 250 28 110 34 0 30Z")
+                + f'<div class="wrap"><div class="txt">{spark}<h1>{accent(self.V("hero_titel"))}</h1>'
+                  f'<p>{esc(self.V("hero_text"))}</p>{cta}</div></div>'
+                + wave.format("bottom", "M0 40H1440V14C1180 -8 860 34 520 22 300 14 130 2 0 16Z")
+                + '</header>')
+
+    def sec_ways(self):
+        ways = []
         if self.show_dogs:
-            cta += '<a class="btn ghost" href="#hunde">Hunde ansehen</a>'
-        origin = f'<p class="from">{esc(self.V("hero_eyebrow"))}</p>' if self.V("hero_eyebrow") else ""
-        return f'''<header class="hero{"" if art else " noimg"}"><div class="copy">
-<h1>{accent(self.V("hero_titel"))}</h1><div class="side"><p class="lead">{esc(self.V("hero_text"))}</p>
-<div class="cta">{cta}</div>{origin}</div></div>{art}</header>'''
+            ways.append(("home", "Adoptieren", "Finde den Hund, der zu dir passt, und gib ihm ein Zuhause.", "hunde.html"))
+        if self.V("pflege_text"):
+            ways.append(("heart", "Pflegestelle", "Nimm einen Hund auf Zeit auf und hilf ihm beim Ankommen.", self.mail("Pflegestelle werden")))
+        ways.append(("give", "Unterstützen", "Hilf mit einer Spende, einer Patenschaft oder als Mitglied.", "#spenden"))
+        if self.tabs["Ablauf"]:
+            ways.append(("book", "Ablauf", "So läuft eine Adoption Schritt für Schritt ab.", "hunde.html#adoption"))
+        cols = "".join(f'<a class="way" href="{esc(h)}">{self.icon(i)}<h3>{t}</h3><p>{x}</p></a>' for i, t, x, h in ways)
+        return f'<div class="wrap ways">{cols}</div>'
+
+    def sec_teaser(self):
+        if not self.show_dogs:
+            return self.sec_dogs_off()
+        if not self.dogs:
+            return self.sec_dogs()
+        order = sorted(self.dogs, key=lambda d: (not d["photo"], d["cls"] == "res"))  # mit Foto, nicht reserviert zuerst
+        # Gibt es mehr als vier Hunde, zeigt die vierte Karte an, wie viele noch warten
+        pick, rest = (order[:3], order[3:]) if len(order) > 4 else (order, [])
+        cards = "".join(self.dog_card(d) for d in pick)
+        if rest:
+            faces = "".join(f'<img src="{d["photo"]}" alt="" loading="lazy">' for d in rest[:3] if d["photo"])
+            faces = f'<span class="faces" aria-hidden="true">{faces}</span>' if faces else ""
+            cards += (f'<a class="card more-card" href="hunde.html">{faces}<b>+{len(rest)}</b>'
+                      f'<span>weitere Hunde warten</span><em>Alle {len(order)} Hunde ansehen →</em></a>')
+        return (f'<section id="hunde" class="teaser"><div class="wrap"><div class="head"><div>'
+                f'<h2>{self.T("teaser_titel", "Auf der Suche nach einem Zuhause")}</h2>'
+                f'<p>{esc(self.V("hunde_intro"))}</p></div><a class="btn ghost" href="hunde.html">Alle Hunde ansehen →</a></div>'
+                f'<div class="grid">{cards}</div></div></section>')
+
+    def sec_banner(self):
+        photos = self.wide_photos()
+        img = self.photos.get(self.V("spenden_foto"), "banner", "Spendenbanner") or (photos[1] if len(photos) > 1 else "")
+        art = f'<img src="{img}" alt="" loading="lazy">' if img else ""
+        text = esc(self.V("banner_text", "Deine Unterstützung hilft uns, Hunde zu versorgen und ein Zuhause für sie zu finden."))
+        return (f'<div class="wrap"><div class="banner{"" if art else " noimg"}"><div class="txt">'
+                f'<h2>{self.T("banner_titel", "Gemeinsam können wir etwas bewegen")}</h2><p>{text}</p>'
+                f'<a class="btn light" href="#spenden">Jetzt spenden →</a></div>{art}</div></div>')
+
+    def page_dogs(self):
+        body = ((self.sec_dogs() if self.show_dogs else self.sec_dogs_off())
+                + self.sec_arrived() + self.sec_adoption())
+        name = self.V("name", "Tierschutzverein")
+        return self.layout(f"Unsere Hunde | {name}", self.V("hero_text")[:155], body,
+                           og_image=self.first_img(), canonical_path="hunde.html")
 
     SAMPLE_MISSION = (
         ("Retten", "Beispieltext: Woher die Hunde kommen und in welcher Lage sie sind."),
@@ -705,10 +790,9 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
     # ---- pages
     def page_index(self):
         self.show_dogs = yes(self.V("hunde_anzeigen", "ja"))
-        parts = [self.sec_hero(), self.sec_mission(), self.sec_stats(),
-                 self.sec_dogs() if self.show_dogs else self.sec_dogs_off(),
-                 self.sec_arrived(), self.sec_adoption(), self.sec_people(), self.sec_foster(),
-                 self.sec_help(), self.sec_donate(), self.sec_trust_contact()]
+        parts = [self.sec_hero(), self.sec_ways(), self.sec_teaser(), self.sec_banner(),
+                 self.sec_mission(), self.sec_stats(), self.sec_people(), self.sec_donate(),
+                 self.sec_trust_contact()]
         name = self.V("name", "Tierschutzverein")
         return self.layout(f"{name} | Hunde aus dem Auslandstierschutz adoptieren",
                            self.V("hero_text")[:155], "".join(parts), og_image=self.first_img(), canonical_path="")
@@ -757,7 +841,7 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         upd = f'<p class="note">Zuletzt aktualisiert: {de_date(d["upd"])}</p>' if d["upd"] else ""
         picinner = (f'<img src="../{d["photo"]}" alt="Foto von {esc(name)}">' if d.get("photo") else '<svg><use href="#paw"/></svg>')
         urgent = (f'<p class="urgent-line"><b>Dringend.</b> {esc(d["urgent_why"] or name + " braucht schnell ein Zuhause.")}</p>') if d["urgent"] else ""
-        body = f'''<section class="detail"><div class="wrap"><div class="crumb"><a href="../index.html#hunde">← Alle Hunde</a></div>
+        body = f'''<section class="detail"><div class="wrap"><div class="crumb"><a href="../hunde.html">← Alle Hunde</a></div>
 <div class="dgrid"><div class="pic {d["tint"]}"><span class="badge {d["cls"]}">{esc(d["label"])}</span>{picinner}</div>
 <div>{stale}<h2>{esc(name)}</h2>{urgent}<p class="meta">{esc(meta)}</p><div class="tags">{"".join(tags)}</div>
 <div class="facts">{"".join(facts)}</div>{body_txt}{hint}<div class="cta">{"".join(btns)}</div>
@@ -838,12 +922,13 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
                 (self.out / "hunde" / f"{d['slug']}.html").write_text(self.page_dog(d), encoding="utf-8")
         (self.out / "impressum.html").write_text(self.page_legal("impressum"), encoding="utf-8")
         (self.out / "datenschutz.html").write_text(self.page_legal("datenschutz"), encoding="utf-8")
+        (self.out / "hunde.html").write_text(self.page_dogs(), encoding="utf-8")
         (self.out / "404.html").write_text(self.page_404(), encoding="utf-8")
         domain = self.V("domain").rstrip("/")
         (self.out / "robots.txt").write_text(
             "User-agent: *\nAllow: /\n" + (f"Sitemap: {domain}/sitemap.xml\n" if domain else ""), encoding="utf-8")
         if domain:
-            urls = ["", "impressum.html", "datenschutz.html"] + ([f"hunde/{d['slug']}.html" for d in self.dogs] if self.show_dogs else [])
+            urls = ["", "hunde.html", "impressum.html", "datenschutz.html"] + ([f"hunde/{d['slug']}.html" for d in self.dogs] if self.show_dogs else [])
             (self.out / "sitemap.xml").write_text(
                 '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                 + "".join(f"<url><loc>{esc(domain + '/' + u)}</loc></url>" for u in urls) + "</urlset>", encoding="utf-8")
