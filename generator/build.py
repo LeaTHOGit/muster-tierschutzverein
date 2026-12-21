@@ -57,6 +57,34 @@ def esc(s) -> str:
     return html.escape(str(s or ""), quote=True)
 
 
+def photo_viewer(photos: list, name: str) -> str:
+    """Grossansicht: Foto antippen, dann wischen oder mit Pfeilen durch alle Fotos."""
+    slides = "".join(f'<div class="slide"><img src="../{p}" alt="Foto {k} von {len(photos)}: {esc(name)}" loading="lazy"></div>'
+                     for k, p in enumerate(photos, start=1))
+    nav = ('<button type="button" class="vbtn prev" aria-label="Voriges Foto">‹</button>'
+           '<button type="button" class="vbtn next" aria-label="Nächstes Foto">›</button>'
+           '<p class="vcount" aria-live="polite"></p>') if len(photos) > 1 else ""
+    return (f'<dialog class="viewer" aria-label="Fotos von {esc(name)}"><div class="strip">{slides}</div>'
+            f'<button type="button" class="vbtn close" aria-label="Schließen">×</button>{nav}</dialog>' + VIEWER_JS)
+
+
+VIEWER_JS = """<script>
+(function(){
+var d=document.querySelector('.viewer');if(!d||!d.showModal)return;
+var s=d.querySelector('.strip'),c=d.querySelector('.vcount'),n=s.children.length,i=0;
+function label(){if(c)c.textContent=(i+1)+' / '+n}
+function go(k,how){i=(k+n)%n;s.scrollTo({left:i*s.clientWidth,behavior:how||'smooth'});label()}
+document.querySelectorAll('[data-shot]').forEach(function(a){a.addEventListener('click',function(e){
+e.preventDefault();d.showModal();go(+a.dataset.shot,'instant')})});
+s.addEventListener('scroll',function(){var k=Math.round(s.scrollLeft/s.clientWidth);if(k!==i){i=k;label()}});
+d.addEventListener('click',function(e){var t=e.target;
+if(t.closest('.prev'))go(i-1);else if(t.closest('.next'))go(i+1);
+else if(t.closest('.close')||t.className==='slide')d.close()});
+d.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')go(i-1);if(e.key==='ArrowRight')go(i+1)});
+})();
+</script>"""
+
+
 def slugify(s: str) -> str:
     return norm(s).replace("_", "-") or "hund"
 
@@ -938,8 +966,9 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
         body_txt = paragraphs(d.get("beschreibung"))
         if d.get("kurz"):
             body_txt = f'<p class="short">{esc(d["kurz"])}</p>' + body_txt
-        gallery = "".join(f'<a href="../{p}"><img src="../{p}" alt="Weiteres Foto von {esc(name)}" loading="lazy"></a>' for p in d["photos_more"])
+        gallery = "".join(f'<a data-shot="{k}" href="../{p}"><img src="../{p}" alt="Weiteres Foto von {esc(name)}" loading="lazy"></a>' for k, p in enumerate(d["photos_more"], start=1))
         gallery = f'<div class="gallery">{gallery}</div>' if gallery else ""
+        viewer = photo_viewer([d["photo"]] + d["photos_more"], name) if d.get("photo") else ""
         reserved = d["cls"] == "res"
         subject = f"Anfrage zu {name}"
         text = f"Hallo, ich interessiere mich für {name} und würde gern mehr erfahren."
@@ -971,12 +1000,16 @@ if(menu) menu.addEventListener('click',function(e){{if(e.target.closest('a')) me
             btns.append(f'<a class="btn ghost" {attrs}>Patenschaft übernehmen</a>')
         upd = f'<p class="note">Zuletzt aktualisiert: {de_date(d["upd"])}</p>' if d["upd"] else ""
         picinner = (f'<img src="../{d["photo"]}" alt="Foto von {esc(name)}">' if d.get("photo") else '<svg><use href="#paw"/></svg>')
+        if viewer:
+            n = len(d["photos_more"]) + 1
+            count = f'<span class="shots">{n} Fotos</span>' if n > 1 else ""
+            picinner = f'<a class="open" data-shot="0" href="../{d["photo"]}">{picinner}{count}</a>'
         urgent = (f'<p class="urgent-line"><b>Dringend.</b> {esc(d["urgent_why"] or name + " braucht schnell ein Zuhause.")}</p>') if d["urgent"] else ""
         body = f'''<section class="detail"><div class="wrap"><div class="crumb"><a href="../hunde.html">← Alle Hunde</a></div>
 <div class="dgrid"><div class="pics"><div class="pic {d["tint"]}"><span class="badge {d["cls"]}">{esc(d["label"])}</span>{picinner}</div>{gallery}</div>
 <div>{stale}<h2>{esc(name)}</h2>{urgent}<p class="meta">{esc(meta)}</p><div class="tags">{"".join(tags)}</div>
 <div class="facts">{"".join(facts)}</div>{clip}{body_txt}{hint}<div class="cta">{"".join(btns)}</div>
-<p class="note">Die Anfrage öffnet eine vorausgefüllte Nachricht an den Verein.</p>{upd}</div></div></div></section>'''
+<p class="note">Die Anfrage öffnet eine vorausgefüllte Nachricht an den Verein.</p>{upd}</div></div></div></section>{viewer}'''
         return self.layout(f"{name} sucht ein Zuhause | {self.V('name')}",
                            f"{name}: {meta}"[:155], body, rel="../", og_image=d.get("photo"), canonical_path=f"hunde/{d['slug']}.html")
 
